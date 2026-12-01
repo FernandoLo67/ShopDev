@@ -62,6 +62,9 @@ test.describe('proteccion de rutas', () => {
 
     await page.goto('/admin');
 
+    // Un cliente es redirigido al inicio. Se espera la redireccion: comprobar solo que no
+    // hay dashboard pasaria igual si la pagina aun no hubiera cargado
+    await expect(page).toHaveURL('/');
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toHaveCount(0);
   });
 });
@@ -74,7 +77,18 @@ test.describe('compra completa', () => {
     // Producto con stock: Camiseta
     await page.goto('/productos');
     await page.getByText('Camiseta Algodon Basica').click();
+
+    // En el catalogo hay un boton "Agregar al carrito" por producto: hay que esperar a
+    // estar en el detalle antes de buscarlo, o la busqueda seria ambigua
+    await expect(page).toHaveURL(/\/productos\/\d+$/);
+    // Solo el detalle tiene el nombre como h1; las tarjetas del catalogo usan otro nivel
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Camiseta Algodon Basica' })
+    ).toBeVisible();
     await page.getByRole('button', { name: /Agregar al carrito/ }).click();
+
+    // El aviso sale cuando la API ya respondio. Navegar antes podria cancelar la peticion
+    await expect(page.getByText('Camiseta Algodon Basica agregado al carrito')).toBeVisible();
 
     await page.goto('/carrito');
     await expect(page.getByText('Camiseta Algodon Basica')).toBeVisible();
@@ -102,7 +116,8 @@ test.describe('compra completa', () => {
     // Esperar a estar en el detalle: en la lista tambien hay un filtro "Pagado" y la
     // comprobacion de abajo seria ambigua si se hiciera antes de que termine de navegar
     await expect(page).toHaveURL(/\/mis-pedidos\/\d+$/);
-    await expect(page.getByRole('heading', { name: /Pedido #\d+/ })).toBeVisible();
+    // El h1 "Pedido #N" es solo del detalle; la lista tiene "Mis pedidos" y tarjetas de otro nivel
+    await expect(page.getByRole('heading', { level: 1, name: /Pedido #\d+/ })).toBeVisible();
     await expect(page.getByText('Pagado', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancelar pedido' }).click();
