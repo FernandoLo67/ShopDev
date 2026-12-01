@@ -77,7 +77,8 @@ jobs:
 
   e2e:
     name: E2E
-    runs-on: ubuntu-latest
+    # Fijado a 24.04: ubuntu-latest ya es 26.04 y Playwright aun no instala Chromium ahi
+    runs-on: ubuntu-24.04
     needs: [server, client]
 
     services:
