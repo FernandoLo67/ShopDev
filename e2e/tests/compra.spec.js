@@ -22,8 +22,10 @@ const registrarYEntrar = async (page, cliente) => {
   await page.getByRole('button', { name: 'Registrarse' }).click();
 
   await expect(page).toHaveURL(/\/login/);
+  // La URL cambia antes de que React pinte la pantalla nueva: se espera al encabezado del login
+  await expect(page.getByRole('heading', { name: 'Iniciar sesion' })).toBeVisible();
   await page.getByLabel('Email').fill(cliente.email);
-  await page.getByLabel('Contrasena').fill(cliente.password);
+  await page.getByLabel('Contrasena', { exact: true }).fill(cliente.password);
   await page.getByRole('button', { name: 'Iniciar sesion' }).click();
   await expect(page).toHaveURL('/');
 };
@@ -96,7 +98,12 @@ test.describe('compra completa', () => {
     // El pedido aparece en el historial y se puede cancelar
     await page.goto('/mis-pedidos');
     await page.getByText(/Pedido #/).first().click();
-    await expect(page.getByText('Pagado')).toBeVisible();
+
+    // Esperar a estar en el detalle: en la lista tambien hay un filtro "Pagado" y la
+    // comprobacion de abajo seria ambigua si se hiciera antes de que termine de navegar
+    await expect(page).toHaveURL(/\/mis-pedidos\/\d+$/);
+    await expect(page.getByRole('heading', { name: /Pedido #\d+/ })).toBeVisible();
+    await expect(page.getByText('Pagado', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancelar pedido' }).click();
     await page
@@ -139,8 +146,9 @@ test.describe('cuenta', () => {
 test.describe('panel de administracion', () => {
   test('el admin ve el dashboard y los pedidos', async ({ page }) => {
     await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Iniciar sesion' })).toBeVisible();
     await page.getByLabel('Email').fill(ADMIN.email);
-    await page.getByLabel('Contrasena').fill(ADMIN.password);
+    await page.getByLabel('Contrasena', { exact: true }).fill(ADMIN.password);
     await page.getByRole('button', { name: 'Iniciar sesion' }).click();
     await expect(page).toHaveURL('/');
 
