@@ -56,6 +56,17 @@ export function AuthProvider({ children }) {
     return res;
   }, []);
 
+  // Al cambiar la contrasena el servidor invalida los tokens anteriores y
+  // devuelve uno nuevo: hay que guardarlo o la siguiente peticion daria 401.
+  const updateProfile = useCallback(async (cambios) => {
+    const res = await authApi.updateMe(cambios);
+    const { user: userData, token: jwt } = res.data;
+    localStorage.setItem('token', jwt);
+    setToken(jwt);
+    setUser(userData);
+    return userData;
+  }, []);
+
   const logout = useCallback(() => {
     localStorage.removeItem('token');
     setToken(null);
@@ -63,7 +74,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, login, register, logout, updateProfile }}
+    >
       {children}
     </AuthContext.Provider>
   );

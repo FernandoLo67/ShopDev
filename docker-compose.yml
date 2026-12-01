@@ -17,5 +17,26 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build: ./server
+    container_name: shopdev_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-shopdev}:${POSTGRES_PASSWORD:-shopdev_pass}@db:5432/${POSTGRES_DB:-shopdev}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env (minimo 32 caracteres)}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      PORT: 4000
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - shopdev_uploads:/app/uploads
+
 volumes:
   shopdev_pgdata:
+  shopdev_uploads:

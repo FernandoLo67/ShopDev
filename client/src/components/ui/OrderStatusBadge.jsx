@@ -14,12 +14,18 @@ const STATUS_STYLES = {
     text: 'text-blue-800',
     dot: 'bg-blue-500',
   },
+  CANCELADO: {
+    bg: 'bg-red-100',
+    text: 'text-red-800',
+    dot: 'bg-red-500',
+  },
 };
 
 const STATUS_LABELS = {
   PENDIENTE: 'Pendiente',
   PAGADO: 'Pagado',
   ENVIADO: 'Enviado',
+  CANCELADO: 'Cancelado',
 };
 
 export default function OrderStatusBadge({ status }) {

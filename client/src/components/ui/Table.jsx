@@ -32,7 +32,7 @@ export default function Table({
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={`px-4 py-3 font-medium text-gray-600 whitespace-nowrap ${
+                  className={`px-2 sm:px-4 py-3 font-medium text-gray-600 whitespace-nowrap ${
                     col.className || ''
                   }`}
                 >
@@ -53,7 +53,7 @@ export default function Table({
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={`px-4 py-3 text-gray-700 align-middle ${col.className || ''}`}
+                    className={`px-2 sm:px-4 py-3 text-gray-700 align-middle ${col.className || ''}`}
                   >
                     {col.render ? col.render(row) : row[col.key]}
                   </td>

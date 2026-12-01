@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { createOrder } from '../api/orders';
+import { getPaymentConfig } from '../api/payments';
 import { formatPrice } from '../utils/formatPrice';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Spinner from '../components/ui/Spinner';
+import StripePayment from '../components/checkout/StripePayment';
 
 function formatCardNumber(value) {
   const digits = value.replace(/\D/g, '').slice(0, 16);
@@ -73,6 +75,56 @@ export default function CheckoutPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // null mientras se consulta si el servidor cobra con Stripe o con el pago simulado
+  const [payConfig, setPayConfig] = useState(null);
+  const [configError, setConfigError] = useState('');
+  // Id de un pago ya cobrado cuyo pedido no se pudo confirmar (por ejemplo, un corte de red)
+  const [pagoPendiente, setPagoPendiente] = useState(null);
+  const [reintentando, setReintentando] = useState(false);
+
+  useEffect(() => {
+    let activo = true;
+    getPaymentConfig()
+      .then((res) => {
+        if (activo) setPayConfig(res.data);
+      })
+      .catch((err) => {
+        if (activo) setConfigError(err.message);
+      });
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const completarPedido = (res) => {
+    resetCart();
+    addToast('Pedido realizado con exito', 'success');
+    navigate(`/pedido-confirmado/${res.data.id}`, { replace: true });
+  };
+
+  // Pago con Stripe ya cobrado: se crea el pedido con el id del pago. El servidor
+  // verifica el cobro y es idempotente, asi que reintentar nunca duplica el pedido.
+  const confirmarPedidoStripe = async (paymentIntentId) => {
+    setServerError('');
+    try {
+      const res = await createOrder({ paymentIntentId });
+      setPagoPendiente(null);
+      completarPedido(res);
+    } catch (err) {
+      // Sin respuesta del servidor (red) o error 5xx: el pedido puede crearse al reintentar.
+      // Un 4xx es definitivo (el servidor ya reembolso si correspondia).
+      const reintentable = !err.status || err.status >= 500;
+      setPagoPendiente(reintentable ? paymentIntentId : null);
+      setServerError(err.message);
+    }
+  };
+
+  const handleReintentar = async () => {
+    setReintentando(true);
+    await confirmarPedidoStripe(pagoPendiente);
+    setReintentando(false);
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     let formatted = value;
@@ -108,10 +160,8 @@ export default function CheckoutPage() {
         expiracion: form.expiracion,
         cvv: form.cvv,
       };
-      const res = await createOrder(payment);
-      resetCart();
-      addToast('Pedido realizado con exito', 'success');
-      navigate(`/pedido-confirmado/${res.data.id}`, { replace: true });
+      const res = await createOrder({ payment });
+      completarPedido(res);
     } catch (err) {
       setServerError(err.message);
     } finally {
@@ -153,74 +203,110 @@ export default function CheckoutPage() {
           </h2>
 
           {serverError && (
-            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">
+            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm" role="alert">
               {serverError}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Input
-              label="Titular de la tarjeta"
-              id="titular"
-              name="titular"
-              type="text"
-              value={form.titular}
-              onChange={handleChange}
-              error={errors.titular}
-              placeholder="Nombre como aparece en la tarjeta"
-              autoComplete="cc-name"
-            />
+          {configError && (
+            <div className="p-3 bg-red-100 text-red-700 rounded-lg text-sm" role="alert">
+              No se pudo cargar el metodo de pago: {configError}
+            </div>
+          )}
 
-            <Input
-              label="Numero de tarjeta"
-              id="numeroTarjeta"
-              name="numeroTarjeta"
-              type="text"
-              inputMode="numeric"
-              value={form.numeroTarjeta}
-              onChange={handleChange}
-              error={errors.numeroTarjeta}
-              placeholder="XXXX XXXX XXXX XXXX"
-              autoComplete="cc-number"
-            />
+          {!payConfig && !configError && (
+            <div className="flex justify-center py-8" role="status" aria-label="Cargando el pago">
+              <Spinner size="lg" />
+            </div>
+          )}
 
-            <div className="grid grid-cols-2 gap-4">
+          {pagoPendiente && (
+            <div className="space-y-4">
+              <p className="p-3 bg-yellow-100 text-yellow-800 rounded-lg text-sm" role="status">
+                Tu pago se realizo, pero no pudimos confirmar el pedido. No vuelvas a pagar:
+                reintenta la confirmacion.
+              </p>
+              <Button onClick={handleReintentar} loading={reintentando} className="w-full" size="lg">
+                Reintentar confirmacion
+              </Button>
+            </div>
+          )}
+
+          {payConfig?.provider === 'stripe' && !pagoPendiente && (
+            <StripePayment
+              publishableKey={payConfig.publishableKey}
+              onPaid={confirmarPedidoStripe}
+            />
+          )}
+
+          {payConfig?.provider === 'simulated' && (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <p className="text-xs text-gray-500">
+                Modo de demostracion: el pago es simulado y no se realiza ningun cobro.
+              </p>
               <Input
-                label="Expiracion"
-                id="expiracion"
-                name="expiracion"
+                label="Titular de la tarjeta"
+                id="titular"
+                name="titular"
+                type="text"
+                value={form.titular}
+                onChange={handleChange}
+                error={errors.titular}
+                placeholder="Nombre como aparece en la tarjeta"
+                autoComplete="cc-name"
+              />
+
+              <Input
+                label="Numero de tarjeta"
+                id="numeroTarjeta"
+                name="numeroTarjeta"
                 type="text"
                 inputMode="numeric"
-                value={form.expiracion}
+                value={form.numeroTarjeta}
                 onChange={handleChange}
-                error={errors.expiracion}
-                placeholder="MM/YY"
-                autoComplete="cc-exp"
+                error={errors.numeroTarjeta}
+                placeholder="XXXX XXXX XXXX XXXX"
+                autoComplete="cc-number"
               />
-              <Input
-                label="CVV"
-                id="cvv"
-                name="cvv"
-                type="password"
-                inputMode="numeric"
-                value={form.cvv}
-                onChange={handleChange}
-                error={errors.cvv}
-                placeholder="***"
-                autoComplete="cc-csc"
-              />
-            </div>
 
-            <Button
-              type="submit"
-              loading={submitting}
-              disabled={submitting}
-              className="w-full mt-2"
-              size="lg"
-            >
-              Pagar ahora
-            </Button>
-          </form>
+              <div className="grid grid-cols-2 gap-4">
+                <Input
+                  label="Expiracion"
+                  id="expiracion"
+                  name="expiracion"
+                  type="text"
+                  inputMode="numeric"
+                  value={form.expiracion}
+                  onChange={handleChange}
+                  error={errors.expiracion}
+                  placeholder="MM/YY"
+                  autoComplete="cc-exp"
+                />
+                <Input
+                  label="CVV"
+                  id="cvv"
+                  name="cvv"
+                  type="password"
+                  inputMode="numeric"
+                  value={form.cvv}
+                  onChange={handleChange}
+                  error={errors.cvv}
+                  placeholder="***"
+                  autoComplete="cc-csc"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                loading={submitting}
+                disabled={submitting}
+                className="w-full mt-2"
+                size="lg"
+              >
+                Pagar ahora
+              </Button>
+            </form>
+          )}
         </div>
 
         {/* Columna derecha - Resumen del pedido */}

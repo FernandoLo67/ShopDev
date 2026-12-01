@@ -1,7 +1,8 @@
 import api from './axios';
 
-export const createOrder = async (payment) => {
-  const { data } = await api.post('/orders', { payment });
+// body: { payment } con el pago simulado, o { paymentIntentId } con Stripe
+export const createOrder = async (body) => {
+  const { data } = await api.post('/orders', body);
   return data;
 };
 
@@ -29,5 +30,10 @@ export const getOrderById = async (id) => {
 
 export const updateOrderStatus = async (id, estado) => {
   const { data } = await api.put(`/orders/${id}/status`, { estado });
+  return data;
+};
+
+export const cancelOrder = async (id) => {
+  const { data } = await api.post(`/orders/${id}/cancel`);
   return data;
 };

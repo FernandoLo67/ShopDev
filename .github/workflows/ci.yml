@@ -35,6 +35,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
 
+      - name: Lint
+        working-directory: server
+        run: npm run lint
+
       - name: Tests
         working-directory: server
         run: npm test
@@ -70,3 +74,73 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: http://localhost:4000/api
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    needs: [server, client]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shopdev
+          POSTGRES_PASSWORD: shopdev_ci
+          POSTGRES_DB: shopdev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shopdev -d shopdev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Solo para esta ejecucion de CI; no son secretos reales.
+      # NODE_ENV=development relaja el rate limit de /auth, que con
+      # 10 peticiones por ventana frenaria los registros de las pruebas.
+      NODE_ENV: development
+      DATABASE_URL: postgresql://shopdev:shopdev_ci@localhost:5432/shopdev?schema=public
+      JWT_SECRET: ci-only-secret-not-for-production-0123456789abcdef
+      CORS_ORIGIN: http://localhost:5173
+      SEED_ADMIN_PASSWORD: CiAdmin#2026
+      SEED_CLIENT_PASSWORD: CiCliente#2026
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configurar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+          npm --prefix e2e ci
+
+      - name: Migrar y sembrar la base de datos
+        working-directory: server
+        run: |
+          npx prisma migrate deploy
+          node prisma/seed.js
+
+      - name: Instalar Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Pruebas E2E
+        working-directory: e2e
+        run: npm test
+        env:
+          CI: "true"
+          VITE_API_URL: http://localhost:4000/api
+
+      - name: Subir informe de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7

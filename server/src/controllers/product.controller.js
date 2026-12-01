@@ -1,7 +1,7 @@
 import { asyncHandler } from '../middlewares/asyncHandler.js';
 import * as productService from '../services/product.service.js';
 import { success, created, noContent, paginated } from '../utils/response.js';
-import { deleteFile } from '../middlewares/upload.middleware.js';
+import { storeUploadedImage, removeStoredImage } from '../utils/imageStorage.js';
 
 export const list = asyncHandler(async (req, res) => {
   const { page, limit, category, search, minPrice, maxPrice } = req.query;
@@ -15,7 +15,7 @@ export const getById = asyncHandler(async (req, res) => {
 });
 
 export const create = asyncHandler(async (req, res) => {
-  const imagenUrl = req.file ? `products/${req.file.filename}` : null;
+  const imagenUrl = await storeUploadedImage(req.file);
 
   try {
     const { nombre, descripcion, precio, stock, categoryId } = req.body;
@@ -25,13 +25,13 @@ export const create = asyncHandler(async (req, res) => {
     );
     return created(res, product);
   } catch (err) {
-    deleteFile(imagenUrl);
+    await removeStoredImage(imagenUrl);
     throw err;
   }
 });
 
 export const update = asyncHandler(async (req, res) => {
-  const imagenUrl = req.file ? `products/${req.file.filename}` : undefined;
+  const imagenUrl = req.file ? await storeUploadedImage(req.file) : undefined;
 
   try {
     const { nombre, descripcion, precio, stock, categoryId } = req.body;
@@ -42,12 +42,12 @@ export const update = asyncHandler(async (req, res) => {
     );
 
     if (oldImageUrl) {
-      deleteFile(oldImageUrl);
+      await removeStoredImage(oldImageUrl);
     }
 
     return success(res, product);
   } catch (err) {
-    if (imagenUrl) deleteFile(imagenUrl);
+    if (imagenUrl) await removeStoredImage(imagenUrl);
     throw err;
   }
 });
@@ -56,7 +56,7 @@ export const remove = asyncHandler(async (req, res) => {
   const imagenUrl = await productService.remove(req.params.id);
 
   if (imagenUrl) {
-    deleteFile(imagenUrl);
+    await removeStoredImage(imagenUrl);
   }
 
   return noContent(res);

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getAllOrders, updateOrderStatus } from '../../api/orders';
+import { getAllOrders, updateOrderStatus, cancelOrder } from '../../api/orders';
 import { useToast } from '../../context/ToastContext';
 import { formatPrice } from '../../utils/formatPrice';
 import { resolveImageUrl } from '../../utils/imageUrl';
@@ -7,6 +7,7 @@ import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Modal from '../../components/ui/Modal';
 import Button from '../../components/ui/Button';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import OrderStatusBadge from '../../components/ui/OrderStatusBadge';
 
 const STATUS_FILTERS = [
@@ -14,9 +15,13 @@ const STATUS_FILTERS = [
   { value: 'PENDIENTE', label: 'Pendiente' },
   { value: 'PAGADO', label: 'Pagado' },
   { value: 'ENVIADO', label: 'Enviado' },
+  { value: 'CANCELADO', label: 'Cancelado' },
 ];
 
 const STATUS_OPTIONS = ['PENDIENTE', 'PAGADO', 'ENVIADO'];
+
+// Solo se puede cancelar mientras el pedido no haya salido del almacen
+const CANCELABLES = ['PENDIENTE', 'PAGADO'];
 
 export default function AdminOrders() {
   const { addToast } = useToast();
@@ -27,6 +32,8 @@ export default function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
+  const [toCancel, setToCancel] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -58,6 +65,11 @@ export default function AdminOrders() {
 
   const handleStatusChange = async (order, estado) => {
     if (estado === order.estado) return;
+    // Cancelar devuelve el stock y no se puede deshacer: pide confirmacion
+    if (estado === 'CANCELADO') {
+      setToCancel(order);
+      return;
+    }
     try {
       setUpdatingId(order.id);
       await updateOrderStatus(order.id, estado);
@@ -70,6 +82,25 @@ export default function AdminOrders() {
     }
   };
 
+  const handleConfirmCancel = async () => {
+    try {
+      setCancelling(true);
+      const res = await cancelOrder(toCancel.id);
+      if (res.data?.reembolsoPendiente) {
+        addToast(`Pedido #${toCancel.id} cancelado, pero el reembolso en Stripe quedo pendiente: hazlo a mano`, 'warning', 8000);
+      } else {
+        addToast(`Pedido #${toCancel.id} cancelado y stock devuelto`, 'success');
+      }
+      setToCancel(null);
+      setSelected(null);
+      fetchOrders();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const columns = [
     {
       key: 'id',
@@ -79,6 +110,8 @@ export default function AdminOrders() {
     {
       key: 'createdAt',
       label: 'Fecha',
+      // En movil se ocultan las columnas secundarias para que Estado quede a la vista
+      className: 'hidden sm:table-cell',
       render: (row) =>
         new Date(row.createdAt).toLocaleDateString('es-ES', {
           year: 'numeric',
@@ -90,46 +123,52 @@ export default function AdminOrders() {
       key: 'cliente',
       label: 'Cliente',
       render: (row) => (
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-[5.5rem] sm:max-w-none">
           <p className="text-sm font-medium text-gray-900 truncate">
             {row.user?.nombre || 'Usuario eliminado'}
           </p>
-          <p className="text-xs text-gray-500 truncate">{row.user?.email || '-'}</p>
+          <p className="hidden sm:block text-xs text-gray-500 truncate">{row.user?.email || '-'}</p>
         </div>
       ),
     },
     {
       key: 'items',
       label: 'Items',
+      className: 'hidden sm:table-cell',
       render: (row) => row.items?.length || 0,
     },
     { key: 'total', label: 'Total', render: (row) => formatPrice(row.total) },
     {
       key: 'estado',
       label: 'Estado',
+      // En movil el selector de la ultima columna ya muestra el estado actual
+      className: 'hidden sm:table-cell',
       render: (row) => <OrderStatusBadge status={row.estado} />,
     },
     {
       key: 'acciones',
       label: 'Cambiar estado',
-      render: (row) => (
-        <select
-          value={row.estado}
-          disabled={updatingId === row.id}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => {
-            e.stopPropagation();
-            handleStatusChange(row, e.target.value);
-          }}
-          className="px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50"
-        >
-          {STATUS_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      ),
+      render: (row) =>
+        row.estado === 'CANCELADO' ? (
+          <span className="text-gray-400">-</span>
+        ) : (
+          <select
+            value={row.estado}
+            disabled={updatingId === row.id}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              e.stopPropagation();
+              handleStatusChange(row, e.target.value);
+            }}
+            className="w-[6rem] sm:w-auto px-1.5 sm:px-2 py-1.5 border border-gray-300 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50"
+          >
+            {[...STATUS_OPTIONS, ...(CANCELABLES.includes(row.estado) ? ['CANCELADO'] : [])].map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        ),
     },
   ];
 
@@ -165,6 +204,16 @@ export default function AdminOrders() {
         page={pagination.page}
         totalPages={pagination.totalPages}
         onPageChange={setPage}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(toCancel)}
+        onClose={() => setToCancel(null)}
+        onConfirm={handleConfirmCancel}
+        title={toCancel ? `Cancelar pedido #${toCancel.id}` : ''}
+        message="El pedido pasara a CANCELADO y el stock de sus productos volvera al inventario. Esta accion no se puede deshacer."
+        confirmLabel="Cancelar pedido"
+        loading={cancelling}
       />
 
       <Modal

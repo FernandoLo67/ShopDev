@@ -13,6 +13,7 @@ const STATUS_FILTERS = [
   { value: 'PENDIENTE', label: 'Pendiente' },
   { value: 'PAGADO', label: 'Pagado' },
   { value: 'ENVIADO', label: 'Enviado' },
+  { value: 'CANCELADO', label: 'Cancelado' },
 ];
 
 export default function OrdersPage() {

@@ -7,6 +7,7 @@ describe('OrderStatusBadge', () => {
     ['PENDIENTE', 'Pendiente', 'bg-yellow-100'],
     ['PAGADO', 'Pagado', 'bg-green-100'],
     ['ENVIADO', 'Enviado', 'bg-blue-100'],
+    ['CANCELADO', 'Cancelado', 'bg-red-100'],
   ])('muestra %s con su etiqueta y color', (status, etiqueta, clase) => {
     render(<OrderStatusBadge status={status} />);
 

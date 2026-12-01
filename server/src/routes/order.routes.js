@@ -5,6 +5,7 @@ import {
   listAll,
   stats,
   getById,
+  cancel,
   updateStatus,
 } from '../controllers/order.controller.js';
 import { validate } from '../middlewares/validate.js';
@@ -30,6 +31,7 @@ router.get('/all', authorize(['ADMIN']), validate(listAllOrdersRules), listAll);
 router.get('/stats', authorize(['ADMIN']), stats);
 
 router.get('/:id', validate(orderIdRules), getById);
+router.post('/:id/cancel', validate(orderIdRules), cancel);
 router.put('/:id/status', authorize(['ADMIN']), validate(updateStatusRules), updateStatus);
 
 export default router;

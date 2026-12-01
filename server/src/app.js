@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
+import swaggerUi from 'swagger-ui-express';
+import { openapi } from './docs/openapi.js';
 import { env } from './config/env.js';
 import routes from './routes/index.js';
 import { notFound } from './middlewares/notFound.js';
@@ -13,6 +15,13 @@ const app = express();
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+// La documentacion va antes de helmet: la UI de Swagger usa scripts en linea que
+// bloquearia la CSP por defecto. No maneja datos de usuarios ni cookies.
+if (env.enableDocs) {
+  app.get('/api/docs.json', (_req, res) => res.json(openapi));
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: 'ShopDev API' }));
+}
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use('/uploads', express.static(path.resolve('uploads'), { index: false, dotfiles: 'deny' }));

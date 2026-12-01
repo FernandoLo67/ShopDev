@@ -29,6 +29,27 @@ services:
       # Debe apuntar al dominio del frontend ya desplegado
       - key: CORS_ORIGIN
         sync: false
+      # Enlace del frontend usado en el correo de recuperacion de contrasena
+      - key: CLIENT_URL
+        sync: false
+      # Documentacion interactiva en /api/docs. En produccion esta apagada por defecto;
+      # se activa aqui para poder ensenarla en la demo.
+      - key: ENABLE_DOCS
+        value: "true"
+      # Opcional: imagenes en Cloudinary. El disco de Render es efimero y sin esto
+      # las imagenes subidas desde el panel se pierden en cada despliegue.
+      - key: CLOUDINARY_URL
+        sync: false
+      # Opcional: pagos reales con Stripe. Van las dos juntas; sin ellas el pago es simulado
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      # Opcional: correo de recuperacion de contrasena (sin esto no se envia)
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
 
 databases:
   - name: shopdev-db

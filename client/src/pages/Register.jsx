@@ -23,7 +23,7 @@ export default function Register() {
     if (!form.email.trim()) errs.email = 'El email es obligatorio';
     else if (!/\S+@\S+\.\S+/.test(form.email)) errs.email = 'Email no valido';
     if (!form.password) errs.password = 'La contrasena es obligatoria';
-    else if (form.password.length < 6) errs.password = 'Minimo 6 caracteres';
+    else if (form.password.length < 8) errs.password = 'Minimo 8 caracteres';
     if (form.password !== form.confirmPassword)
       errs.confirmPassword = 'Las contrasenas no coinciden';
     return errs;
@@ -100,7 +100,7 @@ export default function Register() {
           value={form.password}
           onChange={handleChange}
           error={errors.password}
-          placeholder="Minimo 6 caracteres"
+          placeholder="Minimo 8 caracteres"
         />
         <Input
           label="Confirmar contrasena"

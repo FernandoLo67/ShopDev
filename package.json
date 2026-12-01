@@ -2,7 +2,7 @@
   "name": "shopdev",
   "private": true,
   "scripts": {
-    "db:up": "docker compose up -d",
+    "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "install:all": "npm --prefix server install && npm --prefix client install",
     "dev:server": "npm --prefix server run dev",
@@ -10,6 +10,8 @@
     "test": "npm --prefix server test && npm --prefix client test",
     "test:server": "npm --prefix server test",
     "test:client": "npm --prefix client test",
+    "test:e2e": "npm --prefix e2e test",
+    "lint:server": "npm --prefix server run lint",
     "lint:client": "npm --prefix client run lint",
     "build:client": "npm --prefix client run build",
     "migrate": "npm --prefix server run migrate",

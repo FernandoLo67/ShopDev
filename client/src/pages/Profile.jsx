@@ -1,10 +1,183 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import Skeleton from '../components/ui/Skeleton';
 import Button from '../components/ui/Button';
+import Input from '../components/ui/Input';
+
+const MIN_PASSWORD = 8;
+
+function DatosForm({ user, updateProfile, addToast }) {
+  const [form, setForm] = useState({
+    nombre: user.nombre,
+    email: user.email,
+    currentPassword: '',
+  });
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+
+  const cambiaEmail = form.email.trim().toLowerCase() !== user.email;
+  const cambiaNombre = form.nombre.trim() !== user.nombre;
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: '' });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    const errs = {};
+    if (!form.nombre.trim()) errs.nombre = 'El nombre es obligatorio';
+    if (!/\S+@\S+\.\S+/.test(form.email)) errs.email = 'Email no valido';
+    if (cambiaEmail && !form.currentPassword) {
+      errs.currentPassword = 'Escribe tu contrasena actual para cambiar el email';
+    }
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    const cambios = {};
+    if (cambiaNombre) cambios.nombre = form.nombre.trim();
+    if (cambiaEmail) {
+      cambios.email = form.email.trim();
+      cambios.currentPassword = form.currentPassword;
+    }
+
+    try {
+      setLoading(true);
+      await updateProfile(cambios);
+      setForm((previo) => ({ ...previo, currentPassword: '' }));
+      addToast('Datos actualizados', 'success');
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <h2 className="text-lg font-semibold text-gray-900">Editar datos</h2>
+      <Input
+        label="Nombre"
+        id="perfil-nombre"
+        name="nombre"
+        value={form.nombre}
+        onChange={handleChange}
+        error={errors.nombre}
+        autoComplete="name"
+      />
+      <Input
+        label="Email"
+        id="perfil-email"
+        name="email"
+        type="email"
+        value={form.email}
+        onChange={handleChange}
+        error={errors.email}
+        autoComplete="email"
+      />
+      {cambiaEmail && (
+        <Input
+          label="Contrasena actual"
+          id="perfil-password-email"
+          name="currentPassword"
+          type="password"
+          value={form.currentPassword}
+          onChange={handleChange}
+          error={errors.currentPassword}
+          autoComplete="current-password"
+        />
+      )}
+      <Button type="submit" loading={loading} disabled={!cambiaNombre && !cambiaEmail}>
+        Guardar cambios
+      </Button>
+    </form>
+  );
+}
+
+function PasswordForm({ updateProfile, addToast }) {
+  const vacio = { currentPassword: '', newPassword: '', confirmar: '' };
+  const [form, setForm] = useState(vacio);
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: '' });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    const errs = {};
+    if (!form.currentPassword) errs.currentPassword = 'Escribe tu contrasena actual';
+    if (form.newPassword.length < MIN_PASSWORD) {
+      errs.newPassword = `Minimo ${MIN_PASSWORD} caracteres`;
+    }
+    if (form.confirmar !== form.newPassword) errs.confirmar = 'Las contrasenas no coinciden';
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    try {
+      setLoading(true);
+      await updateProfile({
+        currentPassword: form.currentPassword,
+        newPassword: form.newPassword,
+      });
+      setForm(vacio);
+      addToast('Contrasena actualizada. Se cerro tu sesion en otros dispositivos', 'success');
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <h2 className="text-lg font-semibold text-gray-900">Cambiar contrasena</h2>
+      <Input
+        label="Contrasena actual"
+        id="perfil-password-actual"
+        name="currentPassword"
+        type="password"
+        value={form.currentPassword}
+        onChange={handleChange}
+        error={errors.currentPassword}
+        autoComplete="current-password"
+      />
+      <Input
+        label="Contrasena nueva"
+        id="perfil-password-nueva"
+        name="newPassword"
+        type="password"
+        value={form.newPassword}
+        onChange={handleChange}
+        error={errors.newPassword}
+        autoComplete="new-password"
+      />
+      <Input
+        label="Repite la contrasena nueva"
+        id="perfil-password-confirmar"
+        name="confirmar"
+        type="password"
+        value={form.confirmar}
+        onChange={handleChange}
+        error={errors.confirmar}
+        autoComplete="new-password"
+      />
+      <Button type="submit" loading={loading}>
+        Cambiar contrasena
+      </Button>
+    </form>
+  );
+}
 
 export default function Profile() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, updateProfile } = useAuth();
+  const { addToast } = useToast();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -75,6 +248,14 @@ export default function Profile() {
             </div>
           ))}
         </dl>
+      </div>
+
+      <div className="mt-6 bg-white rounded-lg shadow-sm border p-6">
+        <DatosForm user={user} updateProfile={updateProfile} addToast={addToast} />
+      </div>
+
+      <div className="mt-6 bg-white rounded-lg shadow-sm border p-6">
+        <PasswordForm updateProfile={updateProfile} addToast={addToast} />
       </div>
 
       <div className="mt-6 flex flex-col sm:flex-row gap-3">

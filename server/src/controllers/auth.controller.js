@@ -19,4 +19,28 @@ export const me = asyncHandler(async (req, res) => {
   return success(res, user);
 });
 
-export default { register, login, me };
+export const updateMe = asyncHandler(async (req, res) => {
+  const { nombre, email, currentPassword, newPassword } = req.body;
+  const result = await authService.updateProfile(req.user.id, {
+    nombre,
+    email,
+    currentPassword,
+    newPassword,
+  });
+  return success(res, result);
+});
+
+export const forgotPassword = asyncHandler(async (req, res) => {
+  await authService.forgotPassword(req.body.email);
+  return success(res, {
+    message: 'Si el email esta registrado, recibiras un enlace para restablecer tu contrasena',
+  });
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const { token, password } = req.body;
+  await authService.resetPassword({ token, password });
+  return success(res, { message: 'Contrasena actualizada. Ya puedes iniciar sesion' });
+});
+
+export default { register, login, me, updateMe, forgotPassword, resetPassword };

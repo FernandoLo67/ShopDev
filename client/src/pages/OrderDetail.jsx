@@ -1,18 +1,26 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getOrderById } from '../api/orders';
+import { getOrderById, cancelOrder } from '../api/orders';
+import { useToast } from '../context/ToastContext';
 import { formatPrice } from '../utils/formatPrice';
 import { resolveImageUrl } from '../utils/imageUrl';
 import OrderStatusBadge from '../components/ui/OrderStatusBadge';
 import Skeleton, { ListSkeleton } from '../components/ui/Skeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+
+// Solo se puede cancelar mientras el pedido no haya salido del almacen
+const CANCELABLES = ['PENDIENTE', 'PAGADO'];
 
 export default function OrderDetail() {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmando, setConfirmando] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const { addToast } = useToast();
 
   useEffect(() => {
     const fetchOrder = async () => {
@@ -28,6 +36,25 @@ export default function OrderDetail() {
     };
     fetchOrder();
   }, [id]);
+
+  const handleCancelar = async () => {
+    try {
+      setCancelando(true);
+      const res = await cancelOrder(order.id);
+      setOrder((previo) => ({ ...previo, ...res.data }));
+      setConfirmando(false);
+      if (res.data.reembolsoPendiente) {
+        addToast('Pedido cancelado, pero tu reembolso quedo pendiente. Contacta a soporte', 'warning', 8000);
+      } else {
+        addToast('Pedido cancelado. Los productos volvieron al inventario', 'success');
+      }
+    } catch (err) {
+      setConfirmando(false);
+      addToast(err.message, 'error');
+    } finally {
+      setCancelando(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -131,6 +158,34 @@ export default function OrderDetail() {
           </div>
         </div>
       </div>
+
+      {order.estado === 'CANCELADO' && (
+        <p className="mb-6 p-3 bg-red-50 text-red-700 rounded-lg text-sm" role="status">
+          Este pedido fue cancelado.
+        </p>
+      )}
+
+      {CANCELABLES.includes(order.estado) && (
+        <div className="mb-6">
+          <Button
+            variant="outline"
+            onClick={() => setConfirmando(true)}
+            className="text-red-600 border-red-200 hover:bg-red-50"
+          >
+            Cancelar pedido
+          </Button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={confirmando}
+        onClose={() => setConfirmando(false)}
+        onConfirm={handleCancelar}
+        title={`Cancelar pedido #${order.id}`}
+        message="Se cancelara el pedido. Esta accion no se puede deshacer."
+        confirmLabel="Cancelar pedido"
+        loading={cancelando}
+      />
 
       {/* Boton volver */}
       <Link to="/mis-pedidos">

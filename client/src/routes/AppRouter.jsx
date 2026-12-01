@@ -8,6 +8,8 @@ import Catalog from '../pages/Catalog';
 import ProductDetail from '../pages/ProductDetail';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
+import ForgotPassword from '../pages/ForgotPassword';
+import ResetPassword from '../pages/ResetPassword';
 import CartPage from '../pages/CartPage';
 import CheckoutPage from '../pages/CheckoutPage';
 import OrderConfirmation from '../pages/OrderConfirmation';
@@ -33,6 +35,8 @@ export const router = createBrowserRouter([
       { path: 'productos/:id', element: <ProductDetail /> },
       { path: 'login', element: <Login /> },
       { path: 'registro', element: <Register /> },
+      { path: 'recuperar-password', element: <ForgotPassword /> },
+      { path: 'reset-password', element: <ResetPassword /> },
       { path: 'carrito', element: <CartPage /> },
       {
         element: <ProtectedRoute />,

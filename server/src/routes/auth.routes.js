@@ -1,9 +1,22 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { register, login, me } from '../controllers/auth.controller.js';
+import {
+  register,
+  login,
+  me,
+  updateMe,
+  forgotPassword,
+  resetPassword,
+} from '../controllers/auth.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate } from '../middlewares/auth.js';
-import { registerRules, loginRules } from '../validators/auth.validator.js';
+import {
+  registerRules,
+  loginRules,
+  updateProfileRules,
+  forgotPasswordRules,
+  resetPasswordRules,
+} from '../validators/auth.validator.js';
 import { env } from '../config/env.js';
 
 const router = Router();
@@ -19,5 +32,8 @@ const authLimiter = rateLimit({
 router.post('/register', authLimiter, validate(registerRules), register);
 router.post('/login', authLimiter, validate(loginRules), login);
 router.get('/me', authenticate, me);
+router.put('/me', authenticate, validate(updateProfileRules), updateMe);
+router.post('/forgot-password', authLimiter, validate(forgotPasswordRules), forgotPassword);
+router.post('/reset-password', authLimiter, validate(resetPasswordRules), resetPassword);
 
 export default router;

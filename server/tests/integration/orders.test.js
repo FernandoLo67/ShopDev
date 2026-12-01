@@ -198,6 +198,7 @@ describe('GET /api/orders/stats', () => {
       PENDIENTE: 3,
       PAGADO: 0,
       ENVIADO: 4,
+      CANCELADO: 0,
     });
   });
 

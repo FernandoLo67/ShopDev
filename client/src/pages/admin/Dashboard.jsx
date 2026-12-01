@@ -13,6 +13,7 @@ const ORDER_STATES = [
   { value: 'PENDIENTE', label: 'Pendiente', bar: 'bg-yellow-500' },
   { value: 'PAGADO', label: 'Pagado', bar: 'bg-green-500' },
   { value: 'ENVIADO', label: 'Enviado', bar: 'bg-blue-500' },
+  { value: 'CANCELADO', label: 'Cancelado', bar: 'bg-red-500' },
 ];
 
 const ICONS = {
@@ -58,12 +59,9 @@ const ICONS = {
   ),
   ingresos: (
     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 9v1m0-9a3 3 0 00-3 2m9 1a9 9 0 11-18 0 9 9 0 0118 0z"
-      />
+      <rect x="3" y="6" width="18" height="12" rx="2" strokeWidth={2} />
+      <circle cx="12" cy="12" r="2.5" strokeWidth={2} />
+      <path strokeLinecap="round" strokeWidth={2} d="M6.5 9.5h.01M17.5 14.5h.01" />
     </svg>
   ),
   stock: (

@@ -28,6 +28,7 @@ export const prismaMock = {
   order: crearModelo(),
   orderItem: crearModelo(),
   cartItem: crearModelo(),
+  passwordResetToken: crearModelo(),
   // Las transacciones reciben el mismo mock como cliente transaccional
   $transaction: vi.fn((callback) =>
     typeof callback === 'function' ? callback(prismaMock) : Promise.all(callback)

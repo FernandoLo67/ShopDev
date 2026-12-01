@@ -16,6 +16,7 @@ enum OrderStatus {
   PENDIENTE
   PAGADO
   ENVIADO
+  CANCELADO
 }
 
 model User {
@@ -24,10 +25,13 @@ model User {
   email        String   @unique @db.VarChar(255)
   passwordHash String   @map("password_hash") @db.VarChar(255)
   rol          Role     @default(CLIENTE)
+  // Se incrementa al cambiar o restablecer la contrasena para invalidar los JWT emitidos antes
+  tokenVersion Int      @default(0) @map("token_version")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  orders    Order[]
-  cartItems CartItem[]
+  orders      Order[]
+  cartItems   CartItem[]
+  resetTokens PasswordResetToken[]
 
   @@map("users")
 }
@@ -64,11 +68,13 @@ model Product {
 }
 
 model Order {
-  id        Int         @id @default(autoincrement())
-  userId    Int         @map("user_id")
-  total     Decimal     @db.Decimal(10, 2)
-  estado    OrderStatus @default(PENDIENTE)
-  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  id         Int         @id @default(autoincrement())
+  userId     Int         @map("user_id")
+  total      Decimal     @db.Decimal(10, 2)
+  estado     OrderStatus @default(PENDIENTE)
+  // Id del PaymentIntent de Stripe (pi_...). Unico: un pago solo puede originar un pedido
+  paymentRef String?     @unique @map("payment_ref") @db.VarChar(100)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   items OrderItem[]
@@ -106,4 +112,19 @@ model CartItem {
   @@unique([userId, productId])
   @@index([productId])
   @@map("cart_items")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  // Solo se guarda el hash SHA-256; el token en claro viaja unicamente por correo
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }

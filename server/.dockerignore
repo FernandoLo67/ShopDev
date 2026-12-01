@@ -1,0 +1,8 @@
+node_modules
+uploads
+tests
+coverage
+.env*
+*.log
+eslint.config.js
+vitest.config.js

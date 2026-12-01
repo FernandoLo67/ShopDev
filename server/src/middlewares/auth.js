@@ -30,6 +30,7 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
       email: true,
       rol: true,
       createdAt: true,
+      tokenVersion: true,
     },
   });
 
@@ -38,6 +39,13 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     throw ApiError.unauthorized('Usuario no encontrado');
   }
 
-  req.user = user;
+  // Cambiar o restablecer la contrasena sube tokenVersion: los JWT anteriores dejan de valer
+  if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+    logger.warn(`Token revocado (usuario ${user.id}) — IP: ${req.ip}`);
+    throw ApiError.unauthorized('Sesion cerrada, inicia sesion de nuevo');
+  }
+
+  const { tokenVersion: _tokenVersion, ...safeUser } = user;
+  req.user = safeUser;
   next();
 });

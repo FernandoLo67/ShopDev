@@ -16,14 +16,20 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
 
   const from = location.state?.from || '/';
-  const successMessage = location.state?.message || '';
+  const infoMessage = location.state?.message || '';
+  // Los avisos de sesion expirada no son un exito: se muestran en ambar
+  const infoClasses =
+    location.state?.tone === 'warning'
+      ? 'bg-yellow-100 text-yellow-800'
+      : 'bg-green-100 text-green-700';
 
   const validate = () => {
     const errs = {};
     if (!form.email.trim()) errs.email = 'El email es obligatorio';
     else if (!/\S+@\S+\.\S+/.test(form.email)) errs.email = 'Email no valido';
+    // Solo se exige que no este vacia: la regla de longitud es del registro, y aqui
+    // un minimo propio daba un aviso distinto al del servidor.
     if (!form.password) errs.password = 'La contrasena es obligatoria';
-    else if (form.password.length < 6) errs.password = 'Minimo 6 caracteres';
     return errs;
   };
 
@@ -62,9 +68,9 @@ export default function Login() {
         Ingresa a tu cuenta para continuar
       </p>
 
-      {successMessage && (
-        <div className="mb-4 p-3 bg-green-100 text-green-700 rounded-lg text-sm">
-          {successMessage}
+      {infoMessage && (
+        <div className={`mb-4 p-3 rounded-lg text-sm ${infoClasses}`} role="status">
+          {infoMessage}
         </div>
       )}
 
@@ -100,7 +106,16 @@ export default function Login() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-gray-500">
+      <p className="mt-4 text-center text-sm">
+        <Link
+          to="/recuperar-password"
+          className="text-brand-600 hover:text-brand-700 font-medium"
+        >
+          Olvidaste tu contrasena?
+        </Link>
+      </p>
+
+      <p className="mt-4 text-center text-sm text-gray-500">
         No tienes cuenta?{' '}
         <Link
           to="/registro"

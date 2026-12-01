@@ -28,7 +28,7 @@ export default function SessionWatcher() {
       if (esPrivada) {
         navigate('/login', {
           replace: true,
-          state: { from: location.pathname, message: 'Tu sesion expiro' },
+          state: { from: location.pathname, message: 'Tu sesion expiro', tone: 'warning' },
         });
       }
     };

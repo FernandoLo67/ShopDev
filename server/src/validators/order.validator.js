@@ -1,14 +1,27 @@
 import { body, param, query } from 'express-validator';
+import { env } from '../config/env.js';
+
+// Con Stripe configurado el cuerpo lleva el id del pago; sin Stripe, la tarjeta simulada.
+const conStripe = () => env.stripe !== null;
+const sinStripe = () => env.stripe === null;
 
 export const createOrderRules = [
+  body('paymentIntentId')
+    .if(conStripe)
+    .isString()
+    .matches(/^pi_[A-Za-z0-9_]{8,100}$/)
+    .withMessage('El identificador de pago no es valido'),
   body('payment')
+    .if(sinStripe)
     .isObject()
     .withMessage('Los datos de pago son requeridos'),
   body('payment.numeroTarjeta')
+    .if(sinStripe)
     .customSanitizer((v) => v?.replace(/[\s-]/g, ''))
     .matches(/^\d{16}$/)
     .withMessage('El numero de tarjeta debe tener 16 digitos'),
   body('payment.expiracion')
+    .if(sinStripe)
     .matches(/^(0[1-9]|1[0-2])\/\d{2}$/)
     .withMessage('La expiracion debe tener formato MM/YY')
     .custom((value) => {
@@ -23,9 +36,11 @@ export const createOrderRules = [
       return true;
     }),
   body('payment.cvv')
+    .if(sinStripe)
     .matches(/^\d{3,4}$/)
     .withMessage('El CVV debe tener 3 o 4 digitos'),
   body('payment.titular')
+    .if(sinStripe)
     .trim()
     .isLength({ min: 2, max: 100 })
     .withMessage('El titular debe tener entre 2 y 100 caracteres'),
@@ -51,8 +66,8 @@ export const listOrdersRules = [
     .toInt(),
   query('estado')
     .optional()
-    .isIn(['PENDIENTE', 'PAGADO', 'ENVIADO'])
-    .withMessage('El estado debe ser PENDIENTE, PAGADO o ENVIADO'),
+    .isIn(['PENDIENTE', 'PAGADO', 'ENVIADO', 'CANCELADO'])
+    .withMessage('El estado debe ser PENDIENTE, PAGADO, ENVIADO o CANCELADO'),
 ];
 
 export const listAllOrdersRules = [
